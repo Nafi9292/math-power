@@ -70,6 +70,8 @@ function initializeDatabase() {
         });
       }
     });
+
+
   });
 }
 
@@ -98,6 +100,8 @@ function requireAdmin(req, res, next) {
   }
 }
 
+
+
 // Routes
 app.get('/', (req, res) => {
   res.render('index', { 
@@ -122,8 +126,6 @@ app.get('/students', (req, res) => {
       title: 'Students', 
       students,
       success: success || updated || deleted,
-      updated,
-      deleted,
       isAdmin: req.session.admin ? true : false
     });
   });
@@ -309,6 +311,8 @@ app.post('/results', requireAdmin, (req, res) => {
         console.error(err);
         res.redirect('/results/new?error=1');
       } else {
+
+        
         res.redirect('/results?success=1');
       }
     }
@@ -322,9 +326,15 @@ app.get('/announcements', (req, res) => {
       console.error(err);
       announcements = [];
     }
+    
+    const success = req.query.success === '1';
+    const deleted = req.query.deleted === '1';
+    
     res.render('announcements/index', { 
       title: 'Announcements', 
       announcements,
+      success: success || deleted,
+      deleted: deleted,
       isAdmin: req.session.admin ? true : false
     });
   });
@@ -423,7 +433,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
             avgMarks: avgResult && avgResult.avgMarks ? Math.round(avgResult.avgMarks) : 0
           };
           
-          // Mock recent activity (you can implement real activity tracking)
+          // Mock recent activity
           const recentActivity = [
             { icon: 'user-plus', color: 'primary', description: 'New student added', time: '2 hours ago' },
             { icon: 'chart-bar', color: 'success', description: 'Result recorded', time: '4 hours ago' },
@@ -532,6 +542,8 @@ app.get('/admin/clear-data', requireAdmin, (req, res) => {
     res.redirect('/admin/settings?success=1');
   });
 });
+
+
 
 // Health check route
 app.get('/health', (req, res) => {

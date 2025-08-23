@@ -18,39 +18,92 @@
 <% if (typeof success !== 'undefined' && success) { %>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="fas fa-check-circle me-2"></i>
-        Announcement posted successfully!
+        <% if (typeof deleted !== 'undefined' && deleted) { %>
+            Announcement deleted successfully!
+        <% } else { %>
+            Announcement posted successfully!
+        <% } %>
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 <% } %>
 
 <div class="card">
-    <div class="card-header">
+    <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">
             <i class="fas fa-list me-2"></i>
             Announcements List
         </h5>
+        <% if (typeof isAdmin !== 'undefined' && isAdmin && announcements && announcements.length > 0) { %>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-secondary me-2">
+                    <i class="fas fa-info-circle me-1"></i>
+                    <%= announcements.length %> announcement<%= announcements.length !== 1 ? 's' : '' %>
+                </span>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="bulkDeleteBtn" style="display: none;">
+                    <i class="fas fa-trash me-1"></i>
+                    Delete Selected
+                </button>
+            </div>
+        <% } %>
     </div>
     <div class="card-body">
         <% if (announcements && announcements.length > 0) { %>
             <div class="row">
                 <% announcements.forEach(announcement => { %>
                     <div class="col-md-6 mb-3">
-                        <div class="card h-100 border-<%= announcement.priority === 'high' ? 'danger' : announcement.priority === 'medium' ? 'warning' : 'info' %>">
+                        <div class="card h-100 border-<%= announcement.priority === 'high' ? 'danger' : announcement.priority === 'medium' ? 'warning' : 'info' %> announcement-card" 
+                             data-announcement-id="<%= announcement.id %>">
                             <div class="card-header d-flex justify-content-between align-items-center">
-                                <h6 class="mb-0">
-                                    <i class="fas fa-bullhorn me-2"></i>
-                                    <%= announcement.title %>
-                                </h6>
-                                <span class="badge bg-<%= announcement.priority === 'high' ? 'danger' : announcement.priority === 'medium' ? 'warning' : 'info' %>">
-                                    <%= announcement.priority.charAt(0).toUpperCase() + announcement.priority.slice(1) %>
-                                </span>
+                                <div class="d-flex align-items-center">
+                                    <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+                                        <div class="form-check me-2">
+                                            <input class="form-check-input announcement-checkbox" type="checkbox" 
+                                                   value="<%= announcement.id %>" id="announcement<%= announcement.id %>">
+                                        </div>
+                                    <% } %>
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-bullhorn me-2"></i>
+                                        <%= announcement.title %>
+                                    </h6>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <span class="badge bg-<%= announcement.priority === 'high' ? 'danger' : announcement.priority === 'medium' ? 'warning' : 'info' %> me-2">
+                                        <%= announcement.priority.charAt(0).toUpperCase() + announcement.priority.slice(1) %>
+                                    </span>
+                                    <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" 
+                                                    title="Edit Announcement" onclick="editAnnouncement(<%= announcement.id %>)">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm delete-announcement-btn" 
+                                                    data-announcement-id="<%= announcement.id %>" 
+                                                    data-announcement-title="<%= announcement.title %>"
+                                                    title="Delete Announcement">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    <% } %>
+                                </div>
                             </div>
                             <div class="card-body">
                                 <p class="card-text"><%= announcement.content %></p>
-                                <small class="text-muted">
-                                    <i class="fas fa-calendar me-1"></i>
-                                    Posted on <%= new Date(announcement.created_at).toLocaleDateString() %>
-                                </small>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="fas fa-calendar me-1"></i>
+                                        Posted on <%= new Date(announcement.created_at).toLocaleDateString() %>
+                                        <span class="ms-2">
+                                            <i class="fas fa-clock me-1"></i>
+                                            <%= new Date(announcement.created_at).toLocaleTimeString() %>
+                                        </span>
+                                    </small>
+                                    <div class="announcement-actions">
+                                        <button type="button" class="btn btn-outline-info btn-sm" 
+                                                title="View Details" onclick="viewAnnouncementDetails(<%= announcement.id %>)">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -71,4 +124,233 @@
             </div>
         <% } %>
     </div>
-</div> 
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteAnnouncementModal" tabindex="-1" aria-labelledby="deleteAnnouncementModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteAnnouncementModalLabel">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Delete Announcement
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Warning:</strong> This action cannot be undone.
+                </div>
+                <p>Are you sure you want to delete the announcement:</p>
+                <div class="card">
+                    <div class="card-body">
+                        <h6 id="announcementTitle" class="text-danger"></h6>
+                        <small class="text-muted">This announcement will be permanently removed from the system.</small>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <form id="deleteAnnouncementForm" method="POST" style="display: inline;">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-2"></i>Delete Permanently
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-labelledby="bulkDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="bulkDeleteModalLabel">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Bulk Delete Announcements
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Danger:</strong> This will permanently delete multiple announcements!
+                </div>
+                <p>You are about to delete <strong id="selectedCount">0</strong> announcement(s).</p>
+                <p class="text-muted">This action cannot be undone and will affect all selected announcements.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmBulkDelete">
+                    <i class="fas fa-trash me-2"></i>Delete All Selected
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Announcement Details Modal -->
+<div class="modal fade" id="announcementDetailsModal" tabindex="-1" aria-labelledby="announcementDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="announcementDetailsModalLabel">
+                    <i class="fas fa-bullhorn me-2"></i>
+                    Announcement Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="announcementDetailsContent">
+                <!-- Content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    const announcementCheckboxes = document.querySelectorAll('.announcement-checkbox');
+    
+    // Handle individual announcement checkboxes
+    announcementCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            updateBulkDeleteButton();
+        });
+    });
+    
+    // Update bulk delete button visibility and text
+    function updateBulkDeleteButton() {
+        const checkedBoxes = document.querySelectorAll('.announcement-checkbox:checked');
+        if (checkedBoxes.length > 0) {
+            bulkDeleteBtn.style.display = 'inline-block';
+            bulkDeleteBtn.innerHTML = `<i class="fas fa-trash me-1"></i>Delete Selected (${checkedBoxes.length})`;
+        } else {
+            bulkDeleteBtn.style.display = 'none';
+        }
+    }
+    
+    // Bulk delete button click
+    if (bulkDeleteBtn) {
+        bulkDeleteBtn.addEventListener('click', function() {
+            const checkedBoxes = document.querySelectorAll('.announcement-checkbox:checked');
+            const selectedCount = document.getElementById('selectedCount');
+            selectedCount.textContent = checkedBoxes.length;
+            
+            const bulkDeleteModal = new bootstrap.Modal(document.getElementById('bulkDeleteModal'));
+            bulkDeleteModal.show();
+        });
+    }
+    
+    // Confirm bulk delete
+    const confirmBulkDeleteBtn = document.getElementById('confirmBulkDelete');
+    if (confirmBulkDeleteBtn) {
+        confirmBulkDeleteBtn.addEventListener('click', function() {
+            const checkedBoxes = document.querySelectorAll('.announcement-checkbox:checked');
+            const announcementIds = Array.from(checkedBoxes).map(cb => cb.value);
+            
+            // For now, just show an alert since bulk delete endpoint doesn't exist yet
+            alert(`Bulk delete functionality for ${announcementIds.length} announcement(s) will be implemented.`);
+            
+            // Close the modal
+            const bulkDeleteModal = bootstrap.Modal.getInstance(document.getElementById('bulkDeleteModal'));
+            if (bulkDeleteModal) {
+                bulkDeleteModal.hide();
+            }
+        });
+    }
+    
+    // Individual delete announcement confirmation
+    document.querySelectorAll('.delete-announcement-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const announcementId = this.dataset.announcementId;
+            const announcementTitle = this.dataset.announcementTitle;
+            const modal = document.getElementById('deleteAnnouncementModal');
+            const form = document.getElementById('deleteAnnouncementForm');
+            const titleSpan = document.getElementById('announcementTitle');
+            
+            titleSpan.textContent = announcementTitle;
+            form.action = `/announcements/${announcementId}/delete`;
+            
+            const deleteModal = new bootstrap.Modal(modal);
+            deleteModal.show();
+        });
+    });
+});
+
+// View announcement details
+function viewAnnouncementDetails(announcementId) {
+    const modal = document.getElementById('announcementDetailsModal');
+    const content = document.getElementById('announcementDetailsContent');
+    
+    content.innerHTML = `
+        <div class="text-center">
+            <i class="fas fa-bullhorn fa-3x text-primary mb-3"></i>
+            <h5>Announcement Details</h5>
+            <p class="text-muted">Detailed view functionality can be implemented here.</p>
+            <p class="text-muted">Announcement ID: ${announcementId}</p>
+        </div>
+    `;
+    
+    const detailsModal = new bootstrap.Modal(modal);
+    detailsModal.show();
+}
+
+// Edit announcement (placeholder function)
+function editAnnouncement(announcementId) {
+    // Redirect to edit page or show edit modal
+    alert(`Edit functionality for announcement ${announcementId} will be implemented.`);
+}
+</script>
+
+<style>
+.announcement-card {
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.announcement-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.announcement-card .card-header {
+    background-color: rgba(0,0,0,0.03);
+}
+
+.btn-group .btn {
+    border-radius: 0.25rem !important;
+}
+
+.btn-group .btn:first-child {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+}
+
+.btn-group .btn:last-child {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+}
+
+.form-check-input:checked {
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+#bulkDeleteBtn {
+    transition: all 0.3s ease;
+}
+
+#bulkDeleteBtn:hover {
+    transform: scale(1.05);
+}
+</style> 
