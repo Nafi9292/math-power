@@ -8,11 +8,12 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Database setup
-const db = new sqlite3.Database('./database.sqlite', (err) => {
+const dbPath = process.env.NODE_ENV === 'production' ? ':memory:' : './database.sqlite';
+const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
     console.error('Error opening database:', err.message);
   } else {
-    console.log('Connected to SQLite database.');
+    console.log(`Connected to SQLite database: ${dbPath === ':memory:' ? 'in-memory' : 'file-based'}`);
     initializeDatabase();
   }
 });
@@ -29,7 +30,9 @@ function initializeDatabase() {
       email TEXT,
       phone TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )`);
+    )`, (err) => {
+      if (err) console.error('Error creating students table:', err.message);
+    });
 
     // Results table
     db.run(`CREATE TABLE IF NOT EXISTS results (
@@ -41,7 +44,9 @@ function initializeDatabase() {
       exam_date DATE,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (student_id) REFERENCES students (id)
-    )`);
+    )`, (err) => {
+      if (err) console.error('Error creating results table:', err.message);
+    });
 
     // Announcements table
     db.run(`CREATE TABLE IF NOT EXISTS announcements (
@@ -50,7 +55,9 @@ function initializeDatabase() {
       content TEXT NOT NULL,
       priority TEXT DEFAULT 'normal',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )`);
+    )`, (err) => {
+      if (err) console.error('Error creating announcements table:', err.message);
+    });
 
     // Admin table
     db.run(`CREATE TABLE IF NOT EXISTS admins (
@@ -64,21 +71,47 @@ function initializeDatabase() {
         db.get('SELECT COUNT(*) as count FROM admins', (err, result) => {
           if (!err && result.count === 0) {
             db.run('INSERT INTO admins (username, password) VALUES (?, ?)', 
-                   ['admin', 'admin123']);
-            console.log('Default admin created: username: admin, password: admin123');
+                   ['admin', 'admin123'], (err) => {
+              if (err) {
+                console.error('Error creating default admin:', err.message);
+              } else {
+                console.log('Default admin created: username: admin, password: admin123');
+              }
+            });
           }
         });
+      } else {
+        console.error('Error creating admins table:', err.message);
       }
     });
-
-
   });
 }
 
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static('public'));
+
+// Request logger for debugging
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+  next();
+});
+
+// Serve static files with proper error handling
+app.use('/css', express.static(path.join(__dirname, 'public/css'), {
+  setHeaders: (res, path) => {
+    res.setHeader('Content-Type', 'text/css');
+  }
+}));
+
+app.use('/js', express.static(path.join(__dirname, 'public/js'), {
+  setHeaders: (res, path) => {
+    res.setHeader('Content-Type', 'application/javascript');
+  }
+}));
+
+app.use('/favicon.ico', express.static(path.join(__dirname, 'public/favicon.ico')));
+
 app.use(expressLayouts);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -555,6 +588,9 @@ app.get('/health', (req, res) => {
     }
   });
 });
+
+// Catch-all static file handler for any remaining static files
+app.use('/public', express.static(path.join(__dirname, 'public')));
 
 // 404 handler
 app.use((req, res) => {
