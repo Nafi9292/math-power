@@ -589,6 +589,12 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Robots.txt route
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain');
+  res.sendFile(path.join(__dirname, 'public/robots.txt'));
+});
+
 // Catch-all static file handler for any remaining static files
 app.use('/public', express.static(path.join(__dirname, 'public')));
 

@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://math-power-sigma.vercel.app/sitemap.xml
+
+# Disallow admin areas for security
+Disallow: /admin/
+Disallow: /admin/login
+Disallow: /admin/dashboard
+Disallow: /admin/settings
+
+# Allow public content
+Allow: /students
+Allow: /results
+Allow: /announcements
+Allow: /css/
+Allow: /js/
+Allow: /favicon.ico
